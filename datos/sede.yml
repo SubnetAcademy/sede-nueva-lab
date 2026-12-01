@@ -1,0 +1,58 @@
+# La sede, tal como debe ser. De aquí sale lo que se carga en NetBox (Lab 6A).
+sitios:
+  - nombre: Sede nueva
+    slug: sede-nueva
+  - nombre: Central
+    slug: central
+
+prefijos:
+  - prefijo: 172.20.30.0/24
+    descripcion: Gestión del laboratorio
+  - prefijo: 10.0.12.0/30
+    descripcion: Enlace sede-central
+  - prefijo: 192.168.10.0/24
+    descripcion: LAN de la sede
+  - prefijo: 192.168.20.0/24
+    descripcion: LAN de la central
+  - prefijo: 10.255.0.0/24
+    descripcion: Loopbacks de los routers
+
+routers:
+  - nombre: r1
+    sitio: sede-nueva
+    gestion: 172.20.30.11/24
+    prueba_ping:
+      origen: 192.168.10.1
+      destino: 192.168.20.10
+    interfaces:
+      - nombre: ethernet-1/1
+        descripcion: Enlace con la central (R2)
+        ipv4: 10.0.12.1/30
+        ospf: punto-a-punto
+      - nombre: ethernet-1/2
+        descripcion: LAN de la sede
+        ipv4: 192.168.10.1/24
+        ospf: pasiva
+      - nombre: system0
+        descripcion: Loopback y router ID
+        ipv4: 10.255.0.1/32
+        ospf: pasiva
+  - nombre: r2
+    sitio: central
+    gestion: 172.20.30.12/24
+    prueba_ping:
+      origen: 192.168.20.1
+      destino: 192.168.10.10
+    interfaces:
+      - nombre: ethernet-1/1
+        descripcion: Enlace con la sede (R1)
+        ipv4: 10.0.12.2/30
+        ospf: punto-a-punto
+      - nombre: ethernet-1/2
+        descripcion: LAN de la central
+        ipv4: 192.168.20.1/24
+        ospf: pasiva
+      - nombre: system0
+        descripcion: Loopback y router ID
+        ipv4: 10.255.0.2/32
+        ospf: pasiva

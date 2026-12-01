@@ -1,0 +1,21 @@
+# NetBox para el laboratorio de la sede (curso de automatización de Subnet Academy).
+# Va en la carpeta de netbox-docker 5.1.2, junto a su docker-compose.yml.
+# Las credenciales son de laboratorio, como la contraseña de fábrica de los routers:
+# no uses este fichero para un NetBox de verdad.
+services:
+  netbox:
+    image: docker.io/netboxcommunity/netbox:v4.7.5-5.1.2
+    ports:
+      - "8000:8080"
+    healthcheck:
+      # La primera vez crea la base de datos y tarda varios minutos.
+      start_period: 600s
+    environment:
+      SKIP_SUPERUSER: "false"
+      SUPERUSER_NAME: "admin"
+      SUPERUSER_EMAIL: "admin@sede.lab"
+      SUPERUSER_PASSWORD: "Sede-NetBox-2026"
+      SUPERUSER_API_KEY: "sedelab00001"
+      SUPERUSER_API_TOKEN: "0123456789abcdef0123456789abcdef01234567"
+  netbox-worker:
+    image: docker.io/netboxcommunity/netbox:v4.7.5-5.1.2

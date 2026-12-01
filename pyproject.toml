@@ -1,0 +1,35 @@
+[project]
+name = "sede-nueva"
+version = "1.0.0"
+description = "La sede nueva: los laboratorios en tu equipo del curso de automatización de redes de Subnet Academy"
+readme = "README.md"
+requires-python = "==3.14.*"
+dependencies = [
+    "ansible-core==2.22.0",
+    "ansible-lint==26.11.0",
+    "jinja2==3.1.6",
+    "pynetbox==7.9.0",
+    "pytest==9.2.0",
+    # El inventario dinámico de NetBox (netbox.netbox.nb_inventory) lo necesita.
+    "pytz==2026.6",
+    "pyyaml==6.0.3",
+    "requests==2.34.2",
+    "yamllint==1.38.0",
+]
+
+[dependency-groups]
+# pyATS y Genie (lección 7.5): solo Linux y macOS (en Windows, dentro de WSL), y unos
+# 400 MB. No se instalan con uv sync; se piden con: uv sync --group pyats
+pyats = ["pyats[library]==26.10"]
+
+[tool.uv]
+# No es un paquete que se instale: es un proyecto con sus herramientas.
+package = false
+# Nada publicado después de esta fecha: el curso usa versiones con al menos dos
+# semanas de vida, y uv.lock fija las exactas para todos los alumnos.
+exclude-newer = "2026-11-16T00:00:00Z"
+
+[tool.pytest.ini_options]
+addopts = "-v --tb=short -p no:cacheprovider"
+# Los routers del laboratorio usan certificados autofirmados.
+filterwarnings = ["ignore::urllib3.exceptions.InsecureRequestWarning"]

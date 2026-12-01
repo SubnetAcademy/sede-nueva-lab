@@ -1,0 +1,13 @@
+# Lo que crea Containerlab al levantar la red (configuraciones, certificados)
+clab-*
+.clab-*
+
+# Python y uv
+.venv/
+__pycache__/
+*.pyc
+
+# Ansible
+collections/
+*.retry
+.ansible/
