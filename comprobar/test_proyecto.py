@@ -23,7 +23,7 @@ def nb():
     return nbx.api()
 
 
-# --- NetBox: el encargo, en la fuente de verdad -------------------------------
+# --- NetBox: el encargo, en la fuente de la verdad -------------------------------
 
 def test_lan_de_servidores_en_netbox(nb):
     i = nbx.interfaces_con_ip(nb, "r2").get("ethernet-1/3")

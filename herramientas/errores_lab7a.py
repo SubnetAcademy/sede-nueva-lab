@@ -1,6 +1,6 @@
 """Lab 7A · Datos con errores en NetBox.
 
-Simula lo que pasa cuando varias personas editan la fuente de verdad: tres
+Simula lo que pasa cuando varias personas editan la fuente de la verdad: tres
 errores pequeños, de los que no se ven a simple vista en la web, y que un
 despliegue llevaría a la red sin rechistar. Parte del NetBox del Lab 6B.
 
