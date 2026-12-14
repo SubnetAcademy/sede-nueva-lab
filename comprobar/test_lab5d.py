@@ -3,9 +3,10 @@
     uv run pytest comprobar/test_lab5d.py
 
 No ejecuta tu playbook. Mira tu proyecto (serial, block con rescue y un handler que
-guarda) y lo que ha quedado en la red tras la ventana: CHG-201 en los dos routers y
-guardado; CHG-202, deshecho en R1 sin llegar a R2 y sin quedar en la configuración
-guardada; y los datos del repositorio, otra vez iguales que la red.
+guarda) y lo que ha quedado en la red tras la ventana: copias con nombre único, también
+sin -e cambio; CHG-201 en los dos routers y guardado; CHG-202, deshecho en R1 sin llegar
+a R2 y sin quedar en la configuración guardada; y los datos del repositorio, otra vez
+iguales que la red.
 """
 
 from datetime import datetime, timedelta
@@ -61,8 +62,13 @@ def _checkpoints(router: str) -> list[tuple[str, datetime]]:
     return salida
 
 
-def _ultimo(router: str, nombre: str) -> datetime | None:
-    fechas = [creado for n, creado in _checkpoints(router) if n == nombre]
+def _de(nombre: str, prefijo: str) -> bool:
+    """antes-CHG-202 o antes-CHG-202-<fecha>: el nombre de la copia, con o sin lo que la hace única."""
+    return nombre == prefijo or nombre.startswith(prefijo + "-")
+
+
+def _ultimo(router: str, prefijo: str) -> datetime | None:
+    fechas = [creado for n, creado in _checkpoints(router) if _de(n, prefijo)]
     return max(fechas) if fechas else None
 
 
@@ -108,6 +114,21 @@ def test_guarda_un_handler_y_no_el_commit():
     )
 
 
+@pytest.mark.parametrize("router", list(srl.ROUTERS))
+def test_cada_copia_con_su_nombre(router):
+    nombres = [n for n, _ in _checkpoints(router) if n.startswith("antes-")]
+    sin_numero = [n for n in nombres if _de(n, "antes-despliegue")]
+    assert len(sin_numero) >= 2, (
+        f"{router} tiene {len(sin_numero)} copias antes-despliegue y espero al menos dos: lanza el "
+        "playbook dos veces sin -e cambio. Sin número de cambio, la copia se llama antes-despliegue"
+    )
+    repetidos = sorted({n for n in nombres if nombres.count(n) > 1})
+    assert not repetidos, (
+        f"{router} tiene varias copias con el mismo nombre ({', '.join(repetidos)}): si el rescue vuelve "
+        "a una por su nombre, no sabes a cuál. Añade al nombre la fecha y la hora, fijadas con set_fact"
+    )
+
+
 @pytest.mark.parametrize("router", list(CHG_201))
 def test_chg_201_en_los_dos(router):
     actual = srl.descripcion(router, ENLACE)
@@ -126,7 +147,7 @@ def test_chg_201_guardado(router):
 def test_copia_antes_de_chg_202_en_r1():
     assert _ultimo("r1", "antes-CHG-202"), (
         "R1 no tiene ningún checkpoint antes-CHG-202. Despliega CHG-202 con -e cambio=CHG-202: "
-        "el rol crea antes-<cambio> antes de tocar nada"
+        "el rol crea antes-<cambio>-<fecha> antes de tocar nada"
     )
 
 

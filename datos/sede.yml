@@ -26,7 +26,7 @@ routers:
       destino: 192.168.20.10
     interfaces:
       - nombre: ethernet-1/1
-        descripcion: Enlace con la central (R2)
+        descripcion: Enlace con la central (R2), circuito CN-4471
         ipv4: 10.0.12.1/30
         ospf: punto-a-punto
       - nombre: ethernet-1/2
@@ -45,7 +45,7 @@ routers:
       destino: 192.168.10.10
     interfaces:
       - nombre: ethernet-1/1
-        descripcion: Enlace con la sede (R1)
+        descripcion: Enlace con la sede (R1), circuito CN-4471
         ipv4: 10.0.12.2/30
         ospf: punto-a-punto
       - nombre: ethernet-1/2

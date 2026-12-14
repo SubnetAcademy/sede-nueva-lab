@@ -56,6 +56,7 @@ uv run pytest comprobar/test_lab6a.py     # Lab 6A · La sede en NetBox
 uv run pytest comprobar/test_lab6b.py     # Lab 6B · Desplegar desde NetBox
 uv run pytest comprobar/test_lab7a.py     # Lab 7A · Errores en los datos
 uv run pytest comprobar/test_lab7b.py     # Lab 7B · El pipeline (mira GitHub con gh)
+uv run pytest comprobar/test_lab7c.py     # Lab 7C · Una propuesta de un asistente
 uv run pytest comprobar/test_proyecto.py  # Proyecto final · La sede nueva abre
 ```
 
