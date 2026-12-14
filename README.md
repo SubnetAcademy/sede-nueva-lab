@@ -46,6 +46,8 @@ Cada laboratorio tiene el suyo. Solo leen la red: nunca cambian nada.
 uv run pytest comprobar/test_entorno.py   # tu entorno, listo (lección 4.4)
 uv run pytest comprobar/test_lab4.py      # Lab 4 · Primera topología
 uv run pytest comprobar/test_lab4b.py     # Lab 4B · Del simulador al equipo real
+uv run pytest comprobar/test_lab4c.py     # Lab 4C · Un cambio con vuelta atrás
+uv run pytest comprobar/test_hilos.py     # Lección 4.7 · Muchos equipos a la vez
 uv run pytest comprobar/test_lab5a.py     # Lab 5A · OSPF en la sede, con Ansible
 uv run pytest comprobar/test_lab5b.py     # Lab 5B · Deriva de configuración
 uv run pytest comprobar/test_lab5c.py     # Lab 5C · A roles
