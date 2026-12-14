@@ -51,6 +51,7 @@ uv run pytest comprobar/test_hilos.py     # Lección 4.7 · Muchos equipos a la 
 uv run pytest comprobar/test_lab5a.py     # Lab 5A · OSPF en la sede, con Ansible
 uv run pytest comprobar/test_lab5b.py     # Lab 5B · Deriva de configuración
 uv run pytest comprobar/test_lab5c.py     # Lab 5C · A roles
+uv run pytest comprobar/test_lab5d.py     # Lab 5D · Una ventana por tandas
 uv run pytest comprobar/test_lab6a.py     # Lab 6A · La sede en NetBox
 uv run pytest comprobar/test_lab6b.py     # Lab 6B · Desplegar desde NetBox
 uv run pytest comprobar/test_lab7a.py     # Lab 7A · Errores en los datos
