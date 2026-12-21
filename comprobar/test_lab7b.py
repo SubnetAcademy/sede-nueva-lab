@@ -23,7 +23,11 @@ RAIZ = srl.RAIZ
 
 def _gh(*argumentos):
     if not shutil.which("gh"):
-        pytest.skip("No encuentro gh: instálalo y conéctalo con gh auth login (lección 4.4)")
+        pytest.fail(
+            "No encuentro gh, y este test mira tu repositorio en GitHub. Instálalo y conéctalo con "
+            "gh auth login (lección 4.4)",
+            pytrace=False,
+        )
     salida = subprocess.run(["gh", *argumentos], cwd=RAIZ, capture_output=True, text=True, timeout=60)
     assert salida.returncode == 0, f"gh {' '.join(argumentos)} ha fallado: {salida.stderr.strip()[:300]}"
     return salida.stdout

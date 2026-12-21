@@ -3,12 +3,16 @@
     uv run pytest comprobar/test_proyecto.py
 """
 
+import ast
 import json
+import os
 import shutil
 import subprocess
 import sys
 
+import jinja2
 import pytest
+import yaml
 
 from comprobar import nb as nbx
 from comprobar import srl
@@ -16,6 +20,8 @@ from comprobar.test_lab5a import *  # noqa: F401,F403  (lo que ya funcionaba sig
 
 RAIZ = srl.RAIZ
 NTP = ["192.168.20.10"]
+PLANTILLA = RAIZ / "roles" / "sede_router" / "templates" / "router.yml.j2"
+DATOS = RAIZ / "tests" / "datos" / "r1.json"
 
 
 @pytest.fixture(scope="module")
@@ -73,14 +79,114 @@ def test_ntp_en_el_router(router):
 
 # --- Tu proyecto: tests y flujo --------------------------------------------------
 
-@pytest.mark.parametrize("fichero", ["test_plantillas.py", "test_estado.py"])
+def _generar(datos: dict) -> dict:
+    """Lo que genera tu plantilla con unos datos, procesada como en tus tests de la plantilla
+    (y como Ansible: una variable que no existe es un error): {camino: valor}."""
+    entorno = jinja2.Environment(trim_blocks=True, undefined=jinja2.StrictUndefined)
+    entorno.filters["to_json"] = json.dumps
+    cambios = yaml.safe_load(entorno.from_string(PLANTILLA.read_text()).render(**datos))
+    return {c.get("path"): c.get("value") for c in cambios or [] if isinstance(c, dict)}
+
+
+def _lo_de_ntp(cambios: dict) -> dict:
+    """Lo que toca NTP en unos cambios: los caminos con ntp y, en los demás, las claves
+    con ntp dentro de su valor (un cambio sobre /system que lleve ntp también cuenta)."""
+    encontrado = {}
+
+    def busca(nodo, donde):
+        if isinstance(nodo, dict):
+            for clave, valor in nodo.items():
+                if "ntp" in str(clave).lower():
+                    encontrado[f"{donde}/{clave}"] = valor
+                else:
+                    busca(valor, f"{donde}/{clave}")
+        elif isinstance(nodo, list):
+            for valor in nodo:
+                busca(valor, donde)
+
+    for camino, valor in cambios.items():
+        if "ntp" in str(camino).lower():
+            encontrado[str(camino)] = valor
+        else:
+            busca(valor, str(camino))
+    return encontrado
+
+
+def test_la_plantilla_genera_ntp_solo_si_hay_servidores():
+    assert PLANTILLA.is_file() and DATOS.is_file(), "No encuentro la plantilla del rol o tests/datos/r1.json"
+    datos = json.loads(DATOS.read_text())
+    errores = (jinja2.TemplateError, yaml.YAMLError, ValueError, TypeError, AttributeError)
+
+    try:
+        con = _generar({**datos, "ntp_servidores": NTP})
+    except errores as e:
+        pytest.fail(f"Con ntp_servidores en los datos de ejemplo, la plantilla no se puede procesar: {e}")
+    de_ntp = _lo_de_ntp(con)
+    assert de_ntp and NTP[0] in json.dumps(de_ntp), (
+        f"Con ntp_servidores: {NTP} en los datos, la plantilla no genera la configuración de NTP"
+    )
+
+    sin_ntp = {clave: valor for clave, valor in datos.items() if clave != "ntp_servidores"}
+    try:
+        sin = _generar(sin_ntp)
+    except errores as e:
+        pytest.fail(
+            f"Sin ntp_servidores en los datos, la plantilla no se puede procesar ({e}). Un router sin NTP "
+            "en NetBox haría fallar el despliegue: el bloque de NTP va dentro de un if"
+        )
+    tocan = list(_lo_de_ntp(sin))
+    assert not tocan, (
+        f"Sin ntp_servidores en los datos, la plantilla sigue generando {', '.join(tocan)}. Si un router "
+        "no tiene NTP en NetBox, la plantilla no debe tocar su NTP"
+    )
+
+
+def _tests_que_usan_ntp(ruta) -> tuple[list[str], list[str]]:
+    """(los tests del fichero que recoge pytest, los que usan NTP en su código).
+
+    Cuenta el código del test, no sus comentarios ni su docstring: un test de NTP
+    tiene que leer, generar o comparar algo de NTP."""
+    entorno = {**os.environ, "NETBOX_TOKEN": nbx.TOKEN}
+    salida = subprocess.run(
+        # -o addopts= quita el -v de pyproject.toml: con -q, pytest da un test por línea.
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "-p", "no:cacheprovider", str(ruta)],
+        cwd=RAIZ, capture_output=True, text=True, timeout=120, env=entorno,
+    )
+    recogidos = sorted({linea.split("::")[-1].split("[")[0] for linea in salida.stdout.splitlines() if "::" in linea})
+    usan = []
+    for nodo in ast.walk(ast.parse(ruta.read_text())):
+        if not isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)) or nodo.name not in recogidos:
+            continue
+        cuerpo = nodo.body
+        if cuerpo and isinstance(cuerpo[0], ast.Expr) and isinstance(cuerpo[0].value, ast.Constant):
+            cuerpo = cuerpo[1:]  # sin el docstring
+        piezas = [*cuerpo, *nodo.decorator_list, nodo.args]
+        textos = [
+            str(getattr(n, campo))
+            for pieza in piezas
+            for n in ast.walk(pieza)
+            for campo in ("id", "attr", "arg", "value")
+            if isinstance(getattr(n, campo, None), str)
+        ]
+        if any("ntp" in t.lower() for t in textos):
+            usan.append(nodo.name)
+    return recogidos, usan
+
+
+@pytest.mark.parametrize("fichero", ["test_datos.py", "test_plantillas.py", "test_estado.py"])
 def test_tus_tests_cubren_ntp(fichero):
     ruta = RAIZ / "tests" / fichero
-    assert ruta.is_file() and "ntp" in ruta.read_text().lower(), f"tests/{fichero} no comprueba NTP"
+    assert ruta.is_file(), f"No encuentro tests/{fichero}"
+    recogidos, usan = _tests_que_usan_ntp(ruta)
+    assert recogidos, f"pytest no encuentra ningún test en tests/{fichero}"
+    assert usan, (
+        f"Ningún test de tests/{fichero} comprueba NTP: ninguno lee, genera o compara ntp en su código "
+        "(un comentario no cuenta)"
+    )
 
 
 def test_todos_tus_tests_pasan():
-    entorno = {**__import__("os").environ, "NETBOX_TOKEN": nbx.TOKEN}
+    entorno = {**os.environ, "NETBOX_TOKEN": nbx.TOKEN}
     salida = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "--tb=no", "tests"],
         cwd=RAIZ, capture_output=True, text=True, timeout=300, env=entorno,
@@ -90,16 +196,28 @@ def test_todos_tus_tests_pasan():
     assert pasan, "Tus tests no pasan:\n" + final
 
 
+def _ci_en_verde(pr: dict) -> bool:
+    """¿Pasaron todos los checks del último commit del pull request?"""
+    checks = pr.get("statusCheckRollup") or []
+    return bool(checks) and all(
+        (c.get("conclusion") or c.get("state") or "").upper() in {"SUCCESS", "NEUTRAL", "SKIPPED"} for c in checks
+    )
+
+
 def test_el_cambio_entro_por_un_pull_request():
     if not shutil.which("gh"):
-        pytest.skip("No encuentro gh: instálalo y conéctalo con gh auth login (lección 4.4)")
+        pytest.fail(
+            "No encuentro gh, y este test mira tu repositorio en GitHub. Instálalo y conéctalo con "
+            "gh auth login (lección 4.4)",
+            pytrace=False,
+        )
     salida = subprocess.run(
-        ["gh", "pr", "list", "--state", "merged", "--limit", "50", "--json", "number,files"],
+        ["gh", "pr", "list", "--state", "merged", "--limit", "50", "--json", "number,files,statusCheckRollup"],
         cwd=RAIZ, capture_output=True, text=True, timeout=60,
     )
     assert salida.returncode == 0, f"gh pr list ha fallado: {salida.stderr.strip()[:300]}"
     con_todo = [
-        pr["number"]
+        pr
         for pr in json.loads(salida.stdout)
         if {"roles/sede_router/templates/router.yml.j2", "tests/test_plantillas.py"}
         <= {f["path"] for f in pr.get("files", [])}
@@ -107,4 +225,8 @@ def test_el_cambio_entro_por_un_pull_request():
     assert con_todo, (
         "No encuentro ningún pull request fusionado que cambie a la vez la plantilla del rol y "
         "tests/test_plantillas.py"
+    )
+    assert any(_ci_en_verde(pr) for pr in con_todo), (
+        f"El pull request #{con_todo[0]['number']} cambia la plantilla y sus tests, pero se fusionó sin el "
+        "CI en verde. Fusiona solo cuando todos sus checks hayan pasado"
     )
