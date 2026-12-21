@@ -52,8 +52,9 @@ def test_pc1_llega_a_srv1():
     # Un ping desde R1 con origen en su IP de la LAN de la sede recorre el mismo
     # camino que el de pc1 a srv1: sale por R1, cruza el enlace y vuelve.
     assert srl.hasta_que(lambda: srl.ping("r1", "192.168.20.10", origen="192.168.10.1")), (
-        "La LAN de la sede no llega a srv1 (192.168.20.10). Si las rutas están, "
-        "mira que la vuelta exista: R2 también necesita saber llegar a 192.168.10.0/24"
+        "La LAN de la sede no llega a srv1 (192.168.20.10). Mira que R2 tenga la ruta de vuelta "
+        "a 192.168.10.0/24 y que ethernet-1/2.0 esté up en los dos routers: si no lo está, "
+        "show interface ethernet-1/2 dice por qué"
     )
 
 
