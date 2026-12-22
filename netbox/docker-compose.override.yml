@@ -8,8 +8,9 @@ services:
     ports:
       - "8000:8080"
     healthcheck:
-      # La primera vez crea la base de datos y tarda varios minutos.
-      start_period: 600s
+      # La primera vez crea la base de datos y puede tardar más de 10 minutos en un
+      # equipo justo. No retrasa a nadie: en cuanto NetBox responde, ya está sano.
+      start_period: 1200s
     environment:
       SKIP_SUPERUSER: "false"
       SUPERUSER_NAME: "admin"

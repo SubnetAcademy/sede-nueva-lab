@@ -77,7 +77,7 @@ cd ~
 git clone -b 5.1.2 --depth 1 https://github.com/netbox-community/netbox-docker.git
 cd netbox-docker
 cp ~/sede-nueva-lab/netbox/docker-compose.override.yml .
-docker compose up -d --wait               # la primera vez, unos 5 minutos
+docker compose up -d --wait               # la primera vez, entre 5 y 12 minutos
 export NETBOX_TOKEN=nbt_sedelab00001.0123456789abcdef0123456789abcdef01234567
 ```
 
