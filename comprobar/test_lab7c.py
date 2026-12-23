@@ -51,7 +51,11 @@ def _tareas_de_los_roles():
 
 
 def _tests_de_la_plantilla(raiz: Path, informe: Path) -> dict[str, str]:
-    """Ejecuta tests/test_plantillas.py de un proyecto: {nombre del test: 'ok' | 'fallo' | 'saltado'}."""
+    """Ejecuta tests/test_plantillas.py de un proyecto: {nombre del test: 'ok' | 'fallo' | 'saltado' | 'sin dato'}.
+
+    'sin dato' es un KeyError al buscar banner_inicio en los datos de ejemplo: el test se ha roto
+    antes de comprobar nada, así que no cuenta como un fallo.
+    """
     subprocess.run(
         [sys.executable, "-m", "pytest", "tests/test_plantillas.py", "-q", "-p", "no:cacheprovider",
          f"--junitxml={informe}"],
@@ -61,8 +65,12 @@ def _tests_de_la_plantilla(raiz: Path, informe: Path) -> dict[str, str]:
         return {}
     resultados = {}
     for caso in ET.parse(informe).iter("testcase"):
-        if caso.find("failure") is not None or caso.find("error") is not None:
-            resultados[caso.get("name")] = "fallo"
+        fallo = caso.find("failure")
+        if fallo is None:
+            fallo = caso.find("error")
+        if fallo is not None:
+            sin_dato = "KeyError: 'banner_inicio'" in (fallo.get("message") or "")
+            resultados[caso.get("name")] = "sin dato" if sin_dato else "fallo"
         elif caso.find("skipped") is not None:
             resultados[caso.get("name")] = "saltado"
         else:
@@ -165,7 +173,8 @@ def test_tu_test_del_banner_falla_sin_banner(tmp_path):
 
     assert any(sin.get(n) == "fallo" for n in del_banner), (
         "Sin banner_inicio en los datos de ejemplo, tus tests del banner siguen en verde: no comprueban "
-        "que la plantilla lo genere. Un test tiene que poder fallar"
+        "que la plantilla lo genere. Un test tiene que poder fallar (un KeyError por no encontrar "
+        "banner_inicio en los datos no cuenta: ahí el test se rompe antes de comprobar nada)"
     )
     otros = [n for n, e in sin.items() if "banner" not in n.lower() and e != "ok"]
     assert not otros, (

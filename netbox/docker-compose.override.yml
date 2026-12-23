@@ -6,7 +6,10 @@ services:
   netbox:
     image: docker.io/netboxcommunity/netbox:v4.7.5-5.1.2
     ports:
-      - "8000:8080"
+      # Solo para tu equipo: sin 127.0.0.1, cualquiera de tu red podría entrar con
+      # estas credenciales, que son públicas. En Windows con WSL se abre igual desde
+      # el navegador, en http://localhost:8000.
+      - "127.0.0.1:8000:8080"
     healthcheck:
       # La primera vez crea la base de datos y puede tardar más de 10 minutos en un
       # equipo justo. No retrasa a nadie: en cuanto NetBox responde, ya está sano.

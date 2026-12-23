@@ -133,6 +133,12 @@ def startup(router: str) -> str:
         return ""
 
 
+def sin_guardar(router: str, textos: list[str]) -> list[str]:
+    """De una lista de textos (direcciones, nombres), los que faltan en la configuración guardada."""
+    guardada = startup(router)
+    return [t for t in textos if t not in guardada]
+
+
 def vecinos_ospf(router: str, subinterfaz: str = "ethernet-1/1.0") -> dict[str, str]:
     """Los vecinos OSPF de una subinterfaz: {router-id: estado}, con el estado sin prefijo ('full')."""
     datos = get(

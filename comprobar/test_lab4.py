@@ -60,9 +60,10 @@ def test_pc1_llega_a_srv1():
 
 @pytest.mark.parametrize("router", ["r1", "r2"])
 def test_configuracion_guardada(router):
-    ip = ESPERADO[router]["ethernet-1/1.0"].split("/")[0]
-    guardada = ip in srl.startup(router)
-    assert guardada, (
-        f"La configuración de {router} no está guardada: si reinicias el router, la pierdes. "
-        "En su CLI: save startup"
+    # Las dos direcciones del router y la red de la otra LAN, la de su ruta estática.
+    otra_lan = {"r1": "192.168.20.0", "r2": "192.168.10.0"}[router]
+    faltan = srl.sin_guardar(router, [ip.split("/")[0] for ip in ESPERADO[router].values()] + [otra_lan])
+    assert not faltan, (
+        f"En la configuración guardada de {router} no está {', '.join(faltan)}: si reinicias el router, "
+        "lo pierdes. Cuando lo tengas todo, en su CLI: save startup"
     )

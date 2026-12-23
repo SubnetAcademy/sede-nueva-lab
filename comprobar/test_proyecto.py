@@ -59,6 +59,7 @@ def test_ntp_desde_un_contexto_de_configuracion(nb, router):
 
 def test_lan_de_servidores_en_r2():
     assert srl.ipv4_de("r2", "ethernet-1/3.0") == ["192.168.21.1/24"], "R2 no tiene 192.168.21.1/24 en ethernet-1/3.0"
+    assert "ethernet-1/3.0" in srl.interfaces_de("r2"), "En R2, ethernet-1/3.0 no está en la network-instance default"
     ospf = srl.get(
         "r2",
         "/network-instance[name=default]/protocols/ospf/instance[name=main]/area[area-id=0.0.0.0]"
@@ -204,6 +205,21 @@ def _ci_en_verde(pr: dict) -> bool:
     )
 
 
+def _anade_ntp_a_la_plantilla(numero: int) -> bool:
+    """¿Añade ese pull request alguna línea con ntp a la plantilla del rol? (El del Lab 7C, no)."""
+    salida = subprocess.run(
+        ["gh", "pr", "diff", str(numero), "--color", "never"], cwd=RAIZ, capture_output=True, text=True, timeout=60
+    )
+    assert salida.returncode == 0, f"gh pr diff {numero} ha fallado: {salida.stderr.strip()[:300]}"
+    en_la_plantilla = False
+    for linea in salida.stdout.splitlines():
+        if linea.startswith("diff --git "):
+            en_la_plantilla = linea.endswith(" b/roles/sede_router/templates/router.yml.j2")
+        elif en_la_plantilla and linea.startswith("+") and not linea.startswith("+++") and "ntp" in linea.lower():
+            return True
+    return False
+
+
 def test_el_cambio_entro_por_un_pull_request():
     if not shutil.which("gh"):
         pytest.fail(
@@ -221,10 +237,11 @@ def test_el_cambio_entro_por_un_pull_request():
         for pr in json.loads(salida.stdout)
         if {"roles/sede_router/templates/router.yml.j2", "tests/test_plantillas.py"}
         <= {f["path"] for f in pr.get("files", [])}
+        and _anade_ntp_a_la_plantilla(pr["number"])
     ]
     assert con_todo, (
-        "No encuentro ningún pull request fusionado que cambie a la vez la plantilla del rol y "
-        "tests/test_plantillas.py"
+        "No encuentro ningún pull request fusionado que añada NTP a la plantilla del rol y cambie a la vez "
+        "tests/test_plantillas.py (el del banner del Lab 7C no cuenta)"
     )
     assert any(_ci_en_verde(pr) for pr in con_todo), (
         f"El pull request #{con_todo[0]['number']} cambia la plantilla y sus tests, pero se fusionó sin el "

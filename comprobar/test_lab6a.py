@@ -61,6 +61,17 @@ def test_ip_de_gestion_principal(nb, router):
     assert d.primary_ip4.address == ROUTERS[router]["gestion"], f"La IP principal de {router} es {d.primary_ip4.address}"
 
 
+@pytest.mark.parametrize("router", ROUTERS)
+def test_la_gestion_esta_marcada(nb, router):
+    d = nb.dcim.devices.get(name=router)
+    gestion = nb.dcim.interfaces.get(device_id=d.id, name="mgmt0") if d else None
+    assert gestion, f"{router} no tiene la interfaz mgmt0 en NetBox"
+    assert gestion.mgmt_only, (
+        f"mgmt0 de {router} no está marcada como de gestión (mgmt_only). En el Lab 6B, tu plantilla la "
+        "trataría como una interfaz más y podrías perder el acceso al router"
+    )
+
+
 @pytest.mark.parametrize(
     "router,interfaz",
     [(r, i) for r, datos in ROUTERS.items() for i in datos["interfaces"]],

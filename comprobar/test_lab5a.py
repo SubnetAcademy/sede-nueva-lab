@@ -49,6 +49,25 @@ def test_vecino_ospf_en_full(router):
 
 
 @pytest.mark.parametrize("router", SEDE)
+def test_tipo_de_cada_interfaz_ospf(router):
+    datos = srl.get(
+        router,
+        "/network-instance[name=default]/protocols/ospf/instance[name=main]/area[area-id=0.0.0.0]/interface",
+        "running",
+    )
+    interfaces = {i["interface-name"]: i for i in (datos or {}).get("interface", [])}
+    assert interfaces, f"{router} no tiene ninguna interfaz en el área 0.0.0.0 de la instancia OSPF 'main'"
+    enlace = interfaces.get("ethernet-1/1.0", {})
+    tipo = (enlace.get("interface-type") or "broadcast").split(":")[-1]
+    assert tipo == "point-to-point", (
+        f"{router}: en OSPF, ethernet-1/1.0 es {tipo} y debería ser point-to-point (interface-type), "
+        "porque es un enlace entre dos routers"
+    )
+    activas = [n for n in ("ethernet-1/2.0", "system0.0") if interfaces.get(n, {}).get("passive") is not True]
+    assert not activas, f"{router}: en OSPF, {' y '.join(activas)} debería estar como pasiva (passive: true)"
+
+
+@pytest.mark.parametrize("router", SEDE)
 def test_rutas_aprendidas_por_ospf(router):
     remota = SEDE[router]["lan_remota"]
     loopback = f"{SEDE[OTRO[router]]['router_id']}/32"
@@ -83,8 +102,9 @@ def test_loopbacks_se_ven():
 
 @pytest.mark.parametrize("router", SEDE)
 def test_configuracion_guardada(router):
-    guardada = SEDE[router]["router_id"] in srl.startup(router)
-    assert guardada, (
-        f"La configuración de {router} no está guardada. En el playbook, save_when: changed "
-        "(o, a mano, save startup)"
+    direcciones = [ip.split("/")[0] for ip in SEDE[router]["subinterfaces"].values()]
+    faltan = srl.sin_guardar(router, [SEDE[router]["router_id"], *direcciones, "ospf"])
+    assert not faltan, (
+        f"En la configuración guardada de {router} no está {', '.join(faltan)}. En el playbook, "
+        "save_when: changed (o, a mano, save startup)"
     )
